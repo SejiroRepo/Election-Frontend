@@ -116,11 +116,15 @@ export function StudentDashboardPage({
           </div>
           <button
             className="button button-primary"
-            disabled={hasVoted || !selectedCandidate}
+            disabled={hasVoted || !selectedCandidate || !user?.isVerified}
             onClick={onVote}
             type="button"
           >
-            {hasVoted ? 'Vote locked' : 'Confirm vote'}
+            {hasVoted
+              ? 'Vote locked'
+              : !user?.isVerified
+                ? 'Awaiting verification'
+                : 'Confirm vote'}
           </button>
         </div>
       </section>

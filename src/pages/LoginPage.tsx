@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { demoAdminLogin, demoStudentLogin } from '../data/mockData'
 import { useAuth } from '../context/AuthContext'
 import type { LoginFormData } from '../types'
 import { validateAbuEmail, validateMatricNumber } from '../utils/validation'
@@ -31,7 +31,7 @@ export function LoginPage() {
     return e
   }, [form])
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const result = login(form)
@@ -61,14 +61,20 @@ export function LoginPage() {
             <div className="role-switch">
               <button
                 className={form.role === 'student' ? 'role-tab active' : 'role-tab'}
-                onClick={() => setForm((current) => ({ ...current, role: 'student', feedback: '' }))}
+                onClick={() => {
+                  setForm((current) => ({ ...current, role: 'student' }))
+                  setFeedback('')
+                }}
                 type="button"
               >
                 Student
               </button>
               <button
                 className={form.role === 'admin' ? 'role-tab active' : 'role-tab'}
-                onClick={() => setForm((current) => ({ ...current, role: 'admin', feedback: '' }))}
+                onClick={() => {
+                  setForm((current) => ({ ...current, role: 'admin' }))
+                  setFeedback('')
+                }}
                 type="button"
               >
                 Election Committee
@@ -108,7 +114,11 @@ export function LoginPage() {
               />
             </div>
 
-            {feedback && <p className={`feedback ${feedback.includes('successful') ? 'success' : ''}`}>{feedback}</p>}
+            {feedback && (
+              <p className={`feedback ${feedback.toLowerCase().includes('successful') ? 'success' : ''}`}>
+                {feedback}
+              </p>
+            )}
 
             <button 
               className="button button-primary" 
@@ -143,5 +153,3 @@ export function LoginPage() {
     </main>
   )
 }
-
-

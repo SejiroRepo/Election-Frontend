@@ -33,6 +33,7 @@ export type SignupFormData = {
   level: string
   password: string
   confirmPassword: string
+  studentIdImage?: string // Base64 or URL
 }
 
 export type LoginFormData = {
@@ -48,6 +49,7 @@ export type AuthUser = {
   schoolEmail: string
   role: UserRole
   isVerified: boolean
+  studentIdImage?: string
   faculty?: string
   department?: string
   level?: string

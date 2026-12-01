@@ -18,7 +18,10 @@ export function AppShell() {
         <div className="nav-stack">
           <nav className="nav">
             <NavLink to="/">Overview</NavLink>
-            <NavLink to="/vote">Voter Portal</NavLink>
+            {(!isAuthenticated || user?.role === 'student') && (
+              <NavLink to="/vote">Voter Portal</NavLink>
+            )}
+            {user?.role === 'admin' && <NavLink to="/admin">Admin Portal</NavLink>}
             {!isAuthenticated && <NavLink to="/login">Sign In</NavLink>}
             {!isAuthenticated && <NavLink to="/signup">Register</NavLink>}
           </nav>

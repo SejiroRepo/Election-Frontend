@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
-import { auditEvents, metrics } from '../data/mockData'
+import { metrics, faculties, departments, levels } from '../data/mockData'
 import type { Candidate } from '../types'
+import { useAuth } from '../context/AuthContext'
 
 type AdminDashboardPageProps = {
   candidateForm: Omit<Candidate, 'id'>
@@ -15,6 +16,10 @@ export function AdminDashboardPage({
   onChangeField,
   onSubmit,
 }: AdminDashboardPageProps) {
+  const { registeredStudents, verifyStudent } = useAuth()
+
+  const pendingStudents = (registeredStudents || []).filter((s) => !s.isVerified)
+
   return (
     <main className="page">
       <section className="section-grid">
@@ -41,26 +46,44 @@ export function AdminDashboardPage({
               value={candidateForm.name}
             />
             <div className="auth-form-grid">
-              <input
+              <select
                 onChange={(event) => onChangeField('faculty', event.target.value)}
-                placeholder="Faculty"
                 required
                 value={candidateForm.faculty}
-              />
-              <input
+              >
+                <option value="">Select Faculty</option>
+                {faculties.map((faculty) => (
+                  <option key={faculty} value={faculty}>
+                    {faculty}
+                  </option>
+                ))}
+              </select>
+              <select
                 onChange={(event) => onChangeField('department', event.target.value)}
-                placeholder="Department"
                 required
                 value={candidateForm.department}
-              />
+              >
+                <option value="">Select Department</option>
+                {departments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="auth-form-grid">
-              <input
+              <select
                 onChange={(event) => onChangeField('level', event.target.value)}
-                placeholder="Level"
                 required
                 value={candidateForm.level}
-              />
+              >
+                <option value="">Select Level</option>
+                {levels.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
               <input
                 onChange={(event) => onChangeField('position', event.target.value)}
                 placeholder="Election Position"
@@ -89,20 +112,41 @@ export function AdminDashboardPage({
 
         <article className="card">
           <div className="section-heading">
-            <p className="eyebrow">Election Audit Log</p>
-            <h2>System Events & Integrity</h2>
-            <p>Immutable record of all critical election activities.</p>
+            <p className="eyebrow">Pending Verifications</p>
+            <h2>Student Identity Review</h2>
+            <p>Verify student ID uploads against institutional records.</p>
           </div>
-          <div className="timeline">
-            {auditEvents.map((event) => (
-              <div className="timeline-item" key={event.id}>
-                <div>
-                  <h4>{event.title}</h4>
-                  <p>{event.detail}</p>
+          <div className="pending-list">
+            {pendingStudents.length === 0 ? (
+              <p className="helper-text">No pending verifications at this time.</p>
+            ) : (
+              pendingStudents.map((student) => (
+                <div className="pending-item card" key={student.matricNumber} style={{ marginBottom: '1rem', padding: '1rem' }}>
+                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'start' }}>
+                    {student.studentIdImage && (
+                      <img 
+                        src={student.studentIdImage} 
+                        alt="Student ID" 
+                        style={{ width: '100px', height: 'auto', borderRadius: '4px', border: '1px solid #ddd' }} 
+                      />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <h4 style={{ margin: 0 }}>{student.fullName}</h4>
+                      <p style={{ margin: '0.25rem 0', fontSize: '0.875rem', color: '#666' }}>
+                        {student.matricNumber} | {student.faculty}
+                      </p>
+                      <button 
+                        className="button button-primary" 
+                        style={{ marginTop: '0.5rem', padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}
+                        onClick={() => verifyStudent(student.matricNumber)}
+                      >
+                        Approve & Verify
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <span>{event.time}</span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </article>
       </section>

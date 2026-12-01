@@ -1,177 +1,235 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { demoAdminLogin, demoStudentLogin } from '../data/mockData'
 import type { AuthUser, LoginFormData, SignupFormData, UserRole } from '../types'
 import { validateAbuEmail, validateMatricNumber, validatePassword } from '../utils/validation'
 
-type AuthContextValue = {
+export type AuthContextValue = {
   isAuthenticated: boolean
   user: AuthUser | null
+  registeredStudents: AuthUser[]
   login: (data: LoginFormData) => { success: boolean; message: string }
   signup: (data: SignupFormData) => { success: boolean; message: string }
   logout: () => void
   canAccess: (role: UserRole) => boolean
+  verifyStudent: (matricNumber: string) => void
 }
 
+type RegisteredUser = AuthUser & { password?: string }
+
 const STORAGE_KEY = 'abu-voting-auth-user'
+const STUDENTS_STORAGE_KEY = 'abu-voting-registered-students'
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
-function toStudentUser(data: SignupFormData): AuthUser {
-  return {
-    fullName: data.fullName,
-    matricNumber: data.matricNumber.toUpperCase(),
-    schoolEmail: data.schoolEmail.toLowerCase(),
-    role: 'student',
-    isVerified: validateMatricNumber(data.matricNumber),
-    faculty: data.faculty,
-    department: data.department,
-    level: data.level,
-  }
+const normalizeMatric = (matric: string) => matric.trim().toUpperCase().replace(/\//g, '')
+
+const stripPassword = ({ password: _password, ...user }: RegisteredUser): AuthUser => {
+  void _password
+  return user
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-
-    if (!stored) {
-      return
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      try {
+        return JSON.parse(stored) as AuthUser
+      } catch {
+        localStorage.removeItem(STORAGE_KEY)
+      }
     }
+    return null
+  })
 
-    try {
-      setUser(JSON.parse(stored) as AuthUser)
-    } catch {
-      window.localStorage.removeItem(STORAGE_KEY)
+  const [registeredStudents, setRegisteredStudents] = useState<RegisteredUser[]>(() => {
+    const stored = localStorage.getItem(STUDENTS_STORAGE_KEY)
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as unknown
+        return Array.isArray(parsed) ? (parsed as RegisteredUser[]) : []
+      } catch {
+        localStorage.removeItem(STUDENTS_STORAGE_KEY)
+      }
     }
-  }, [])
+    return []
+  })
 
+  // Sync with localStorage
   useEffect(() => {
     if (user) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
-      return
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
+    } else {
+      localStorage.removeItem(STORAGE_KEY)
     }
-
-    window.localStorage.removeItem(STORAGE_KEY)
   }, [user])
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      isAuthenticated: Boolean(user),
-      user,
-      login: (data) => {
-        const normalizedMatric = data.matricNumber.trim().toUpperCase()
-        const normalizedEmail = data.schoolEmail.trim().toLowerCase()
+  useEffect(() => {
+    localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(registeredStudents))
+  }, [registeredStudents])
 
-        if (!normalizedMatric || !normalizedEmail || !data.password.trim()) {
-          return { success: false, message: 'Enter your matric number, A.B.U. email, and password.' }
-        }
+  const login = useCallback(
+    (data: LoginFormData) => {
+      const matric = normalizeMatric(data.matricNumber)
+      const email = data.schoolEmail.trim().toLowerCase()
+      const role = data.role
 
-        if (!validateAbuEmail(normalizedEmail)) {
-          return { success: false, message: 'Use a valid A.B.U. school email ending with @abu.edu.ng.' }
-        }
+      if (!matric || !email || !data.password.trim()) {
+        return { success: false, message: 'Missing credentials' }
+      }
 
-        if (data.role === 'student') {
-          // In a real app, this would be a backend call
-          const isDemoStudent =
-            normalizedMatric === demoStudentLogin.matricNumber &&
-            normalizedEmail === demoStudentLogin.schoolEmail &&
-            data.password === demoStudentLogin.password
+      if (!validateAbuEmail(email)) {
+        return { success: false, message: 'Invalid ABU email' }
+      }
 
-          if (!isDemoStudent) {
-            return {
-              success: false,
-              message: 'Login failed. Please check your credentials.',
-            }
+      // Check registered students
+      if (role === 'student') {
+        const existing = registeredStudents.find(
+          (s) => normalizeMatric(s.matricNumber) === matric && s.schoolEmail === email
+        )
+        if (existing) {
+          if (existing.password === data.password) {
+            setUser(stripPassword(existing))
+            return { success: true, message: 'Login successful' }
           }
-
-          setUser({
-            fullName: 'Amina Yusuf',
-            matricNumber: normalizedMatric,
-            schoolEmail: normalizedEmail,
-            role: 'student',
-            isVerified: validateMatricNumber(normalizedMatric),
-            faculty: 'Faculty of Physical Sciences',
-            department: 'Computer Science',
-            level: '400 Level',
-          })
-
-          return { success: true, message: 'Student login successful.' }
+          return { success: false, message: 'Invalid password' }
         }
+      }
 
-        const isDemoAdmin =
-          normalizedMatric === demoAdminLogin.matricNumber &&
-          normalizedEmail === demoAdminLogin.schoolEmail &&
-          data.password === demoAdminLogin.password
-
-        if (!isDemoAdmin) {
-          return {
-            success: false,
-            message: 'Admin login failed. Use the sample admin credentials.',
-          }
+      // Check demo student
+      if (
+        role === 'student' &&
+        matric === normalizeMatric(demoStudentLogin.matricNumber) &&
+        email === demoStudentLogin.schoolEmail &&
+        data.password === demoStudentLogin.password
+      ) {
+        const demoUser: AuthUser = {
+          fullName: 'Amina Yusuf',
+          matricNumber: matric,
+          schoolEmail: email,
+          role: 'student',
+          isVerified: true,
+          faculty: 'Faculty of Physical Sciences',
+          department: 'Computer Science',
+          level: '400 Level',
         }
+        setUser(demoUser)
+        return { success: true, message: 'Login successful' }
+      }
 
-        setUser({
-          fullName: 'Election Committee Admin',
-          matricNumber: normalizedMatric,
-          schoolEmail: normalizedEmail,
+      // Check demo admin
+      if (
+        role === 'admin' &&
+        matric === normalizeMatric(demoAdminLogin.matricNumber) &&
+        email === demoAdminLogin.schoolEmail &&
+        data.password === demoAdminLogin.password
+      ) {
+        const adminUser: AuthUser = {
+          fullName: 'Election Admin',
+          matricNumber: matric,
+          schoolEmail: email,
           role: 'admin',
           isVerified: true,
-        })
-
-        return { success: true, message: 'Admin login successful.' }
-      },
-      signup: (data) => {
-        const normalizedMatric = data.matricNumber.trim().toUpperCase()
-        const normalizedEmail = data.schoolEmail.trim().toLowerCase()
-
-        if (data.password !== data.confirmPassword) {
-          return { success: false, message: 'Passwords do not match.' }
         }
+        setUser(adminUser)
+        return { success: true, message: 'Login successful' }
+      }
 
-        if (!validateAbuEmail(normalizedEmail)) {
-          return { success: false, message: 'Only verified A.B.U. school email addresses can register.' }
-        }
+      return { success: false, message: 'Invalid credentials or role' }
+    },
+    [registeredStudents]
+  )
 
-        if (!validateMatricNumber(normalizedMatric)) {
-          return { success: false, message: 'Enter a valid ABU matric number (e.g., U19CS1012).' }
-        }
+  const signup = useCallback(
+    (data: SignupFormData) => {
+      if (data.password !== data.confirmPassword) {
+        return { success: false, message: 'Passwords mismatch' }
+      }
+      if (!validateAbuEmail(data.schoolEmail)) {
+        return { success: false, message: 'Invalid email' }
+      }
+      if (!validateMatricNumber(data.matricNumber)) {
+        return { success: false, message: 'Invalid matric' }
+      }
+      if (!validatePassword(data.password)) {
+        return { success: false, message: 'Weak password' }
+      }
+      if (!data.studentIdImage) {
+        return { success: false, message: 'ID image required' }
+      }
 
-        if (!validatePassword(data.password)) {
-          return { 
-            success: false, 
-            message: 'Password must be at least 8 characters long and include uppercase, lowercase, number, and special character.' 
-          }
-        }
+      const matric = normalizeMatric(data.matricNumber)
+      const email = data.schoolEmail.trim().toLowerCase()
 
-        const nextUser = toStudentUser({
-          ...data,
-          matricNumber: normalizedMatric,
-          schoolEmail: normalizedEmail,
-        })
+      // Check for existing
+      const exists = registeredStudents.some(
+        (s) => normalizeMatric(s.matricNumber) === matric || s.schoolEmail === email
+      )
+      if (exists) {
+        return { success: false, message: 'Student already registered' }
+      }
 
-        setUser(nextUser)
-        return {
-          success: true,
-          message: 'Signup successful! Your account is verified as an ABU student.',
-        }
-      },
-      logout: () => setUser(null),
-      canAccess: (role) => user?.role === role,
+      const newUser: RegisteredUser = {
+        fullName: data.fullName.trim(),
+        matricNumber: matric,
+        schoolEmail: email,
+        role: 'student',
+        isVerified: false,
+        studentIdImage: data.studentIdImage,
+        faculty: data.faculty,
+        department: data.department,
+        level: data.level,
+        password: data.password,
+      }
+
+      setRegisteredStudents((prev) => [...prev, newUser])
+      setUser(stripPassword(newUser))
+
+      return { success: true, message: 'Registration successful — pending verification' }
+    },
+    [registeredStudents]
+  )
+
+  const logout = useCallback(() => setUser(null), [])
+
+  const canAccess = useCallback((role: UserRole) => user?.role === role, [user])
+
+  const verifyStudent = useCallback(
+    (matricNumber: string) => {
+      const targetMatric = normalizeMatric(matricNumber)
+      setRegisteredStudents((prev) =>
+        prev.map((s) => (normalizeMatric(s.matricNumber) === targetMatric ? { ...s, isVerified: true } : s))
+      )
+      if (user && normalizeMatric(user.matricNumber) === targetMatric) {
+        setUser((prev) => (prev ? { ...prev, isVerified: true } : null))
+      }
+    },
+    [user]
+  )
+
+  const value = useMemo(
+    () => ({
+      isAuthenticated: !!user,
+      user,
+      registeredStudents: registeredStudents.map(stripPassword),
+      login,
+      signup,
+      logout,
+      canAccess,
+      verifyStudent,
     }),
-    [user],
+    [user, registeredStudents, login, signup, logout, canAccess, verifyStudent]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+// Hook is intentionally co-located with the provider for this context module.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext)
-
-  if (!context) {
+  if (context === undefined) {
     throw new Error('useAuth must be used within AuthProvider')
   }
-
   return context
 }

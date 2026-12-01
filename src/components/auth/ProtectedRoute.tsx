@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import type { UserRole } from '../../types'
 
 type ProtectedRouteProps = {
-  children: JSX.Element
+  children: ReactElement
   role: UserRole
 }
 

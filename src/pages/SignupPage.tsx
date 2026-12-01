@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { departments, faculties, levels } from '../data/mockData'
 import { useAuth } from '../context/AuthContext'
@@ -14,6 +15,7 @@ const initialForm: SignupFormData = {
   level: '',
   password: '',
   confirmPassword: '',
+  studentIdImage: '',
 }
 
 export function SignupPage() {
@@ -36,10 +38,24 @@ export function SignupPage() {
     if (form.confirmPassword && form.password !== form.confirmPassword) {
       e.confirmPassword = 'Passwords do not match'
     }
+    if (!form.studentIdImage) {
+      e.studentIdImage = 'Student ID upload is required'
+    }
     return e
   }, [form])
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setForm((current) => ({ ...current, studentIdImage: reader.result as string }))
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     
     if (Object.keys(errors).length > 0) {
@@ -168,7 +184,30 @@ export function SignupPage() {
               {errors.confirmPassword && <span className="error-text">{errors.confirmPassword}</span>}
             </div>
 
-            {feedback && <p className={`feedback form-span ${feedback.includes('successful') ? 'success' : ''}`}>{feedback}</p>}
+            <div className="form-group form-span">
+              <label className="file-upload-label">
+                Upload Student ID Card
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className={errors.studentIdImage ? 'input-error' : ''}
+                  required
+                />
+              </label>
+              {form.studentIdImage && (
+                <div className="image-preview">
+                  <img src={form.studentIdImage} alt="ID Preview" style={{ maxWidth: '200px', marginTop: '10px' }} />
+                </div>
+              )}
+              {errors.studentIdImage && <span className="error-text">{errors.studentIdImage}</span>}
+            </div>
+
+            {feedback && (
+              <p className={`feedback form-span ${feedback.toLowerCase().includes('successful') ? 'success' : ''}`}>
+                {feedback}
+              </p>
+            )}
 
             <button 
               className="button button-primary form-span" 
