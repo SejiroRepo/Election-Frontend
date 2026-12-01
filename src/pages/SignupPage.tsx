@@ -63,7 +63,7 @@ export function SignupPage() {
       return
     }
 
-    const result = signup(form)
+    const result = signup({ ...form, role: 'student' })
     setFeedback(result.message)
 
     if (result.success) {
@@ -110,7 +110,7 @@ export function SignupPage() {
             <div className="form-group">
               <input
                 onChange={(event) => setForm((current) => ({ ...current, schoolEmail: event.target.value }))}
-                placeholder="A.B.U. Email (@abu.edu.ng)"
+                placeholder="A.B.U. Institutional Email"
                 type="email"
                 value={form.schoolEmail}
                 className={errors.schoolEmail ? 'input-error' : ''}
@@ -161,7 +161,7 @@ export function SignupPage() {
             <div className="form-group">
               <input
                 onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-                placeholder="Choose a Strong Password"
+                placeholder="Create Password"
                 type="password"
                 value={form.password}
                 className={errors.password ? 'input-error' : ''}
@@ -204,7 +204,7 @@ export function SignupPage() {
             </div>
 
             {feedback && (
-              <p className={`feedback form-span ${feedback.toLowerCase().includes('successful') ? 'success' : ''}`}>
+              <p className={`feedback form-span ${feedback.toLowerCase().includes('successful') || feedback.toLowerCase().includes('pending') ? 'success' : ''}`}>
                 {feedback}
               </p>
             )}
@@ -214,12 +214,12 @@ export function SignupPage() {
               type="submit"
               disabled={Object.keys(errors).length > 0}
             >
-              Create Account & Verify Eligibility
+              Complete Registration
             </button>
           </form>
 
           <p className="helper-text">
-            Already registered? <Link to="/login">Sign in here</Link>
+            Already have an account? <Link to="/login">Sign In</Link>
           </p>
         </article>
 

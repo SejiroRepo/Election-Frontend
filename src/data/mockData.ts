@@ -61,6 +61,7 @@ export const candidates: Candidate[] = [
     position: 'SUG President',
     manifesto: 'Build a transparent student council with publishable budgets and monthly student town halls.',
     slogan: 'Transparency. Inclusion. Impact.',
+    votes: 8420,
   },
   {
     id: 2,
@@ -71,6 +72,7 @@ export const candidates: Candidate[] = [
     position: 'SUG President',
     manifesto: 'Improve welfare reporting, transport coordination, and digital feedback channels for all students.',
     slogan: 'Students First, Always.',
+    votes: 6215,
   },
   {
     id: 3,
@@ -81,6 +83,7 @@ export const candidates: Candidate[] = [
     position: 'SUG President',
     manifesto: 'Expand academic support programs, improve inclusivity, and modernize student communication.',
     slogan: 'Voice, Service, Progress.',
+    votes: 3771,
   },
 ]
 

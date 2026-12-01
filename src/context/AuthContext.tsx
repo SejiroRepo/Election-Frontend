@@ -13,6 +13,7 @@ export type AuthContextValue = {
   logout: () => void
   canAccess: (role: UserRole) => boolean
   verifyStudent: (matricNumber: string) => void
+  registerAdmin: (data: SignupFormData) => { success: boolean; message: string }
 }
 
 type RegisteredUser = AuthUser & { password?: string }
@@ -82,18 +83,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, message: 'Invalid ABU email' }
       }
 
-      // Check registered students
-      if (role === 'student') {
-        const existing = registeredStudents.find(
-          (s) => normalizeMatric(s.matricNumber) === matric && s.schoolEmail === email
-        )
-        if (existing) {
-          if (existing.password === data.password) {
-            setUser(stripPassword(existing))
-            return { success: true, message: 'Login successful' }
-          }
-          return { success: false, message: 'Invalid password' }
+      // Check registered users (students or admins)
+      const existing = registeredStudents.find(
+        (s) => normalizeMatric(s.matricNumber) === matric && s.schoolEmail === email && s.role === role
+      )
+
+      if (existing) {
+        if (existing.password === data.password) {
+          setUser(stripPassword(existing))
+          return { success: true, message: 'Login successful' }
         }
+        return { success: false, message: 'Invalid password' }
       }
 
       // Check demo student
@@ -170,11 +170,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const newUser: RegisteredUser = {
-        fullName: data.fullName.trim(),
+        fullName: data.fullName,
         matricNumber: matric,
         schoolEmail: email,
-        role: 'student',
-        isVerified: false,
+        role: data.role || 'student',
+        isVerified: data.role === 'admin',
         studentIdImage: data.studentIdImage,
         faculty: data.faculty,
         department: data.department,
@@ -207,6 +207,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user]
   )
 
+  const registerAdmin = useCallback(
+    (data: SignupFormData) => {
+      if (user?.role !== 'admin') {
+        return { success: false, message: 'Only an admin can register another admin' }
+      }
+
+      if (data.password !== data.confirmPassword) {
+        return { success: false, message: 'Passwords mismatch' }
+      }
+
+      if (!validatePassword(data.password)) {
+        return { success: false, message: 'Weak password' }
+      }
+
+      const adminId = normalizeMatric(data.matricNumber)
+      const email = data.schoolEmail.trim().toLowerCase()
+
+      // Check for existing
+      const exists = registeredStudents.some(
+        (s) => normalizeMatric(s.matricNumber) === adminId || s.schoolEmail === email
+      )
+      if (exists) {
+        return { success: false, message: 'Administrator already registered' }
+      }
+
+      const newAdmin: RegisteredUser = {
+        fullName: data.fullName,
+        matricNumber: adminId,
+        schoolEmail: email,
+        role: 'admin',
+        isVerified: true,
+        password: data.password,
+      }
+
+      setRegisteredStudents((prev) => [...prev, newAdmin])
+      return { success: true, message: 'Administrator successfully registered' }
+    },
+    [user, registeredStudents]
+  )
+
   const value = useMemo(
     () => ({
       isAuthenticated: !!user,
@@ -217,8 +257,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       canAccess,
       verifyStudent,
+      registerAdmin,
     }),
-    [user, registeredStudents, login, signup, logout, canAccess, verifyStudent]
+    [user, registeredStudents, login, signup, logout, canAccess, verifyStudent, registerAdmin]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

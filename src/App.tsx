@@ -43,6 +43,7 @@ function VotingApp() {
     position: 'SUG President',
     manifesto: '',
     slogan: '',
+    votes: 0,
   })
 
   useEffect(() => {
@@ -105,6 +106,7 @@ function VotingApp() {
       position: 'SUG President',
       manifesto: '',
       slogan: '',
+      votes: 0,
     })
   }
 

@@ -9,6 +9,7 @@ export type Candidate = {
   position: string
   manifesto: string
   slogan: string
+  votes: number
 }
 
 export type ElectionMetric = {
@@ -34,6 +35,7 @@ export type SignupFormData = {
   password: string
   confirmPassword: string
   studentIdImage?: string // Base64 or URL
+  role?: UserRole
 }
 
 export type LoginFormData = {
